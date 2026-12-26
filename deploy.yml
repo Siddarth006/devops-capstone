@@ -1,0 +1,66 @@
+---
+- name: Deploy Flask application using Ansible
+  hosts: local
+  become: true
+  gather_facts: false
+
+  vars:
+    app_directory: /opt/hello-app
+    image_name: hello-app
+    image_tag: v2
+    app_port: 5002
+    container_name: hello-ansible
+
+  tasks:
+    - name: Create application directory
+      ansible.builtin.file:
+        path: "{{ app_directory }}"
+        state: directory
+        mode: "0755"
+
+    - name: Copy Flask application
+      ansible.builtin.copy:
+        src: app.py
+        dest: "{{ app_directory }}/app.py"
+        mode: "0644"
+      register: app_copy
+
+    - name: Copy requirements file
+      ansible.builtin.copy:
+        src: requirements.txt
+        dest: "{{ app_directory }}/requirements.txt"
+        mode: "0644"
+      register: requirements_copy
+
+    - name: Copy Dockerfile
+      ansible.builtin.copy:
+        src: Dockerfile
+        dest: "{{ app_directory }}/Dockerfile"
+        mode: "0644"
+      register: dockerfile_copy
+
+    - name: Build Docker image when application files change
+      ansible.builtin.command:
+        cmd: "docker build -t {{ image_name }}:{{ image_tag }} ."
+        chdir: "{{ app_directory }}"
+      when: app_copy.changed or requirements_copy.changed or dockerfile_copy.changed
+      register: image_build
+
+    - name: Ensure Docker container is running
+      community.docker.docker_container:
+        name: "{{ container_name }}"
+        image: "{{ image_name }}:{{ image_tag }}"
+        state: started
+        restart_policy: unless-stopped
+        published_ports:
+          - "{{ app_port }}:5000"
+
+    - name: Wait for application to return HTTP 200
+      ansible.builtin.uri:
+        url: "http://localhost:{{ app_port }}"
+        method: GET
+        status_code: 200
+      register: app_health
+      retries: 10
+      delay: 5
+      until: app_health.status == 200
