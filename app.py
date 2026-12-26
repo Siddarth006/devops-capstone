@@ -3,8 +3,7 @@ import os
 
 app = Flask(__name__)
 
-GREETING = os.environ.get("GREETING", "Hello from Docker!")
-
+GREETING = os.environ.get("GREETING", "Hello from Jenkins!")
 
 @app.route("/")
 def home():
@@ -12,7 +11,6 @@ def home():
     os.makedirs(data_dir, exist_ok=True)
 
     data_file = os.path.join(data_dir, "visits.txt")
-
     visits = 0
 
     if os.path.exists(data_file):
@@ -27,7 +25,6 @@ def home():
         file.write(str(visits))
 
     return f"{GREETING} You have visited this page {visits} times."
-
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
